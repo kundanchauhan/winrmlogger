@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureWatch — Remote Access Monitor</title>
+    <meta name="description" content="Real-time WinRM and RDP remote access audit dashboard for Windows security monitoring.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+<!-- ════════ TOP NAV ════════ -->
+<nav class="topnav">
+    <div class="nav-brand">
+        <div class="nav-shield">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.35C17.25 22.15 21 17.25 21 12V7L12 2z"/>
+                <path d="M9 12l2 2 4-4"/>
+            </svg>
+        </div>
+        <div>
+            <div class="nav-title">SecureWatch</div>
+            <div class="nav-sub">Remote Access Monitor</div>
+        </div>
+    </div>
+    <div class="nav-status">
+        <div class="nav-chip" id="admin-status-container">
+            <span class="chip-dot" id="chip-admin-dot"></span>
+            <span class="chip-label" id="admin-badge">Checking...</span>
+        </div>
+        <div class="nav-chip">
+            <span class="chip-dot" id="chip-winrm-dot"></span>
+            <span class="chip-label" id="service-badge">Checking...</span>
+        </div>
+        <div class="nav-chip nav-chip-btn" id="live-monitor-status" title="Live alerts">
+            <span class="live-dot" id="live-dot"></span>
+            <span class="chip-label" id="live-label">Live</span>
+        </div>
+        <button class="btn-elevate" id="btn-relaunch" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Elevate
+        </button>
+    </div>
+</nav>
+
+<div class="page-wrap">
+
+    <!-- ════════ ALERT BANNER ════════ -->
+    <div class="notice-bar" id="fallback-banner" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span><strong>Limited Access:</strong> Running without Administrator rights. Security log unavailable. Elevate privileges for full audit coverage.</span>
+    </div>
+
+    <!-- ════════ STAT CARDS ════════ -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-icon stat-icon--blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </div>
+            <div class="stat-body">
+                <div class="stat-label">Total Events</div>
+                <div class="stat-value" id="val-total">—</div>
+            </div>
+            <div class="stat-bar"><div class="stat-bar-fill stat-bar--blue" id="bar-total" style="width:0"></div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stat-icon--green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div class="stat-body">
+                <div class="stat-label">Successful</div>
+                <div class="stat-value stat-value--green" id="val-success">—</div>
+            </div>
+            <div class="stat-bar"><div class="stat-bar-fill stat-bar--green" id="bar-success" style="width:0"></div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stat-icon--red">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </div>
+            <div class="stat-body">
+                <div class="stat-label">Failed</div>
+                <div class="stat-value stat-value--red" id="val-failed">—</div>
+            </div>
+            <div class="stat-bar"><div class="stat-bar-fill stat-bar--red" id="bar-failed" style="width:0"></div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stat-icon--purple">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </div>
+            <div class="stat-body">
+                <div class="stat-label">WinRM</div>
+                <div class="stat-value stat-value--purple" id="val-winrm">—</div>
+            </div>
+            <div class="stat-bar"><div class="stat-bar-fill stat-bar--purple" id="bar-winrm" style="width:0"></div></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stat-icon--orange">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <div class="stat-body">
+                <div class="stat-label">RDP</div>
+                <div class="stat-value stat-value--orange" id="val-rdp">—</div>
+            </div>
+            <div class="stat-bar"><div class="stat-bar-fill stat-bar--orange" id="bar-rdp" style="width:0"></div></div>
+        </div>
+    </div>
+
+    <!-- ════════ AUDIT LOG PANEL ════════ -->
+    <div class="panel">
+
+        <!-- Panel header -->
+        <div class="panel-header">
+            <div class="panel-title-group">
+                <h2 class="panel-title">Access Audit Log</h2>
+                <span class="panel-count" id="log-count">Loading...</span>
+            </div>
+            <div class="panel-tools">
+                <div class="search-wrap">
+                    <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="search-input" class="search-input" placeholder="Search user, IP...">
+                </div>
+                <select id="time-filter" class="select-ctrl">
+                    <option value="1">Last 24 h</option>
+                    <option value="7">Last 7 days</option>
+                    <option value="15">Last 15 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="60">Last 60 days</option>
+                    <option value="90">Last 90 days</option>
+                </select>
+                <select id="status-filter" class="select-ctrl">
+                    <option value="">All Status</option>
+                    <option value="Success">Success</option>
+                    <option value="Failure">Failure</option>
+                </select>
+                <select id="time-of-day-filter" class="select-ctrl">
+                    <option value="">All Hours</option>
+                    <option value="morning">Morning</option>
+                    <option value="afternoon">Afternoon</option>
+                    <option value="evening">Evening</option>
+                    <option value="night">Night</option>
+                </select>
+                <select id="access-type-filter" class="select-ctrl">
+                    <option value="all">All Types</option>
+                    <option value="winrm">WinRM</option>
+                    <option value="rdp">RDP</option>
+                </select>
+                <button class="btn-export" id="btn-export">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Export CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="table-scroll">
+            <table class="audit-table" id="events-table">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-sort="timestamp_raw">Timestamp <span class="sort-arrow asc"></span></th>
+                        <th class="sortable" data-sort="username">User</th>
+                        <th class="sortable" data-sort="ip_address">Source IP</th>
+                        <th class="sortable" data-sort="auth_type">Protocol</th>
+                        <th class="sortable" data-sort="status">Status</th>
+                        <th class="sortable" data-sort="access_type">Type</th>
+                        <th class="sortable" data-sort="log_channel">Log Source</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="events-body"></tbody>
+            </table>
+
+            <div class="table-state" id="loading-overlay" style="display:flex;">
+                <div class="spinner"></div>
+                <p>Querying Windows Event Logs...</p>
+            </div>
+            <div class="table-state" id="empty-overlay" style="display:none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="state-icon"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <h3>No events found</h3>
+                <p>No remote access events matched your current filters.</p>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /page-wrap -->
+
+<!-- ════════ INSPECT MODAL ════════ -->
+<div class="modal-overlay" id="detail-modal" style="display:none;">
+    <div class="modal">
+        <div class="modal-head">
+            <div class="modal-head-left">
+                <div class="modal-head-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </div>
+                <div>
+                    <div class="modal-head-title">Session Inspector</div>
+                    <div class="modal-head-sub">Event forensics &amp; session timeline</div>
+                </div>
+            </div>
+            <button class="modal-close-btn" id="modal-close-btn">&times;</button>
+        </div>
+
+        <div class="modal-tabs">
+            <button class="tab-btn" data-tab="tab-session-summary" id="tab-btn-summary">Session Summary</button>
+            <button class="tab-btn active" data-tab="tab-fields">Event Details</button>
+            <button class="tab-btn" data-tab="tab-xml">Raw XML</button>
+        </div>
+
+        <div class="modal-content">
+            <!-- Session Summary (RDP only) -->
+            <div class="tab-content" id="tab-session-summary" style="display:none;">
+                <div id="session-summary-container"></div>
+            </div>
+
+            <!-- Event Details -->
+            <div class="tab-content" id="tab-fields">
+                <div class="fields-grid" id="detail-fields-container"></div>
+            </div>
+
+            <!-- Raw XML -->
+            <div class="tab-content" id="tab-xml" style="display:none;">
+                <div class="xml-wrap">
+                    <button class="btn-copy-xml" id="btn-copy-xml">Copy XML</button>
+                    <pre><code id="xml-code-block"></code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ════════ TOAST ════════ -->
+<div class="toast-stack" id="toast-container"></div>
+
+<!-- ════════ NOTIF BANNER ════════ -->
+<div class="notif-bar" id="notif-banner" style="display:none;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    <span>Enable browser notifications for <strong>instant alerts</strong> on new access events.</span>
+    <button class="btn-notif-allow" id="btn-allow-notif">Allow</button>
+    <button class="btn-notif-dismiss" id="btn-dismiss-notif">&times;</button>
+</div>
+
+<!-- ════════ LIVE ALERTS PANEL ════════ -->
+<div class="alerts-panel" id="live-panel">
+    <div class="alerts-panel-head">
+        <div class="alerts-panel-title">
+            <span class="live-dot live-dot--active live-dot--lg"></span>
+            Live Alerts
+        </div>
+        <button class="modal-close-btn" id="live-panel-close">&times;</button>
+    </div>
+    <div class="alerts-panel-body" id="live-panel-body">
+        <div class="alerts-empty" id="live-empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <p>No threats detected</p>
+            <p class="alerts-empty-sub">Scanning every 30 seconds</p>
+        </div>
+    </div>
+</div>
+<div class="alerts-backdrop" id="live-panel-backdrop" style="display:none;"></div>
+
+<!-- ═══ dummy refs so JS doesn't break on sessions view functions ═══ -->
+<div id="view-sessions" style="display:none;"></div>
+<div id="sessions-grid"  style="display:none;"></div>
+<span id="sessions-count" style="display:none;"></span>
+
+<script src="app.js"></script>
+</body>
+</html>

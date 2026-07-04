@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureWatch — WinRM Connection Tracker & Log Monitor</title>
+    <meta name="description" content="A real-time remote access monitoring dashboard for Windows. Track WinRM and RDP connections, view authentication status, and query security logs.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-void: #060912;
+            --bg-base: #0a0e1a;
+            --bg-surface: #0f1628;
+            --bg-elevated: #141c35;
+            --glass-bg: rgba(15, 22, 40, 0.7);
+            --glass-border: rgba(124, 58, 237, 0.2);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #475569;
+            --accent-blue: #06b6d4;
+            --accent-violet: #7c3aed;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 24px;
+            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-void);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* ===== BACKGROUND GLOWS ===== */
+        .glow-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .orb-1 {
+            width: 400px;
+            height: 400px;
+            background: var(--accent-violet);
+            top: -100px;
+            left: -100px;
+        }
+        .orb-2 {
+            width: 450px;
+            height: 450px;
+            background: var(--accent-blue);
+            bottom: -150px;
+            right: -100px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== HEADER / NAV ===== */
+        header {
+            padding: 24px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 48px;
+        }
+        .header-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-md);
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-violet));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+        }
+        .logo-text {
+            font-size: 1.25rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: var(--radius-md);
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.88rem;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+        .btn-back:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        /* ===== HERO ===== */
+        .hero {
+            text-align: center;
+            margin-bottom: 64px;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 100px;
+            background: rgba(6, 182, 212, 0.1);
+            border: 1px solid rgba(6, 182, 212, 0.2);
+            color: var(--accent-blue);
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 24px;
+        }
+        .hero h1 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -1px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, var(--text-primary) 30%, var(--text-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero p {
+            font-size: 1.15rem;
+            color: var(--text-secondary);
+            max-width: 680px;
+            margin: 0 auto 32px;
+        }
+        .hero-actions {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: var(--radius-md);
+            font-size: 0.95rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-violet));
+            color: white;
+            box-shadow: 0 4px 20px rgba(6, 182, 212, 0.25);
+            border: none;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(6, 182, 212, 0.35);
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-primary);
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        /* ===== SHOWCASE SCREENSHOTS ===== */
+        .showcase {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-xl);
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+            margin-bottom: 64px;
+        }
+        .main-screenshot {
+            width: 100%;
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 20px;
+            display: block;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+        .screenshots-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+        .thumbnail {
+            width: 100%;
+            aspect-ratio: 16/10;
+            object-fit: cover;
+            border-radius: var(--radius-md);
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: var(--transition);
+            opacity: 0.6;
+        }
+        .thumbnail.active {
+            border-color: var(--accent-blue);
+            opacity: 1;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+        }
+        .thumbnail:hover {
+            opacity: 1;
+        }
+
+        /* ===== FEATURES ===== */
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 64px;
+        }
+        .feature-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: var(--radius-lg);
+            padding: 32px;
+            transition: var(--transition);
+        }
+        .feature-card:hover {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(6, 182, 212, 0.2);
+            transform: translateY(-4px);
+        }
+        .feature-icon {
+            font-size: 24px;
+            color: var(--accent-blue);
+            margin-bottom: 20px;
+            width: 48px;
+            height: 48px;
+            background: rgba(6, 182, 212, 0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .feature-card h3 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .feature-card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            line-height: 1.6;
+        }
+
+        /* ===== DETAILS SECTION ===== */
+        .details-section {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: var(--radius-xl);
+            padding: 48px;
+            margin-bottom: 64px;
+        }
+        .details-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 48px;
+        }
+        .details-left h2 {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 20px;
+            letter-spacing: -0.5px;
+        }
+        .details-left p {
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+        .details-left ul {
+            list-style: none;
+        }
+        .details-left li {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 16px;
+            color: var(--text-secondary);
+        }
+        .details-left li i {
+            color: var(--accent-green);
+            font-size: 18px;
+            margin-top: 3px;
+        }
+
+        /* ===== INSTALLATION ===== */
+        .code-box {
+            background: #04060b;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: var(--radius-md);
+            padding: 24px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88rem;
+            overflow-x: auto;
+            position: relative;
+        }
+        .code-box pre {
+            color: #a78bfa;
+        }
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            font-family: sans-serif;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        footer {
+            text-align: center;
+            padding: 48px 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        footer a {
+            color: var(--accent-blue);
+            text-decoration: none;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .details-grid {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+            .details-section {
+                padding: 24px;
+            }
+            .hero h1 {
+                font-size: 2.2rem;
+            }
+            .screenshots-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+
+    <div class="container">
+        <!-- ===== HEADER ===== -->
+        <header>
+            <div class="header-inner">
+                <a href="https://kundanchauhan.github.io/" class="logo">
+                    <div class="logo-icon"><i class="fas fa-shield-alt"></i></div>
+                    <span class="logo-text">SecureWatch</span>
+                </a>
+                <a href="https://kundanchauhan.github.io/" class="btn-back">
+                    <i class="fas fa-arrow-left"></i> Portfolio
+                </a>
+            </div>
+        </header>
+
+        <!-- ===== HERO ===== -->
+        <div class="hero">
+            <div class="badge">
+                <i class="fas fa-microchip"></i> Windows Connection Monitor
+            </div>
+            <h1>Track remote connection audits in real-time</h1>
+            <p>SecureWatch is a lightweight python application for tracking, auditing, and analyzing WinRM and RDP connections on Windows systems by parsing Security and Operational logs.</p>
+            <div class="hero-actions">
+                <a href="https://github.com/kundanchauhan/winrmlogger" class="btn btn-primary">
+                    <i class="fab fa-github"></i> View GitHub Repository
+                </a>
+            </div>
+        </div>
+
+        <!-- ===== SCREENSHOTS SHOWCASE ===== -->
+        <div class="showcase">
+            <img src="screenshots/logWatcher1.PNG" alt="Dashboard Main Screenshot" class="main-screenshot" id="main-view">
+            <div class="screenshots-grid">
+                <img src="screenshots/logWatcher1.PNG" alt="Events Table" class="thumbnail active" onclick="switchImage('screenshots/logWatcher1.PNG', this)">
+                <img src="screenshots/logWatcher2.PNG" alt="Service Status Checking" class="thumbnail" onclick="switchImage('screenshots/logWatcher2.PNG', this)">
+                <img src="screenshots/logWatcher3.PNG" alt="Session Timeline forensics" class="thumbnail" onclick="switchImage('screenshots/logWatcher3.PNG', this)">
+                <img src="screenshots/logWatcher4.PNG" alt="Detailed Fields Inspectors" class="thumbnail" onclick="switchImage('screenshots/logWatcher4.PNG', this)">
+            </div>
+        </div>
+
+        <!-- ===== FEATURES ===== -->
+        <div class="features">
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-table"></i></div>
+                <h3>Unified Event Grid</h3>
+                <p>Audits all connections in an interactive, sortable datatable. Easily inspect connection timestamps, remote users, source IPs, and protocol types.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-user-shield"></i></div>
+                <h3>Security Logs Audit</h3>
+                <p>Monitors Windows Security Log Channel (Event ID 4624) to retrieve connection authentication types, domain details, and status messages.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-search-plus"></i></div>
+                <h3>Session Timeline Forensics</h3>
+                <p>Provides deep session forensic logs, capturing remote RDP/WinRM parameters, login statuses, and detailed channel attributes.</p>
+            </div>
+        </div>
+
+        <!-- ===== DETAILS & HOW TO RUN ===== -->
+        <div class="details-section">
+            <div class="details-grid">
+                <div class="details-left">
+                    <h2>Technical Overview</h2>
+                    <p>Designed for Windows systems administrators and security teams to monitor local access logs without deploying resource-intensive agents.</p>
+                    <ul>
+                        <li><li><i class="fas fa-check-circle"></i> <strong>Automatic UAC elevation</strong> requests admin rights to read Windows Event Security Logs securely.</li>
+                        <li><li><i class="fas fa-check-circle"></i> <strong>Zero agent footprint</strong> utilizing Windows API bindings directly from python.</li>
+                        <li><li><i class="fas fa-check-circle"></i> <strong>Interactive charts and exports</strong> to Excel or CSV for external security reporting.</li>
+                    </ul>
+                </div>
+                <div class="details-right">
+                    <div class="code-header">How to Run Locally</div>
+                    <div class="code-box">
+                        <div class="code-header">PowerShell</div>
+                        <pre>
+# Clone the repository
+git clone https://github.com/kundanchauhan/winrmlogger.git
+cd winrmlogger
+
+# Install requirements
+pip install -r requirements.txt
+
+# Run tracker backend
+python app.py
+                        </pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== FOOTER ===== -->
+        <footer>
+            <p>&copy; 2026 Kundan Chauhan. Hosted on <a href="https://kundanchauhan.github.io/">GitHub Pages</a>.</p>
+        </footer>
+    </div>
+
+    <script>
+        function switchImage(src, element) {
+            document.getElementById('main-view').src = src;
+            document.querySelectorAll('.thumbnail').forEach(thumb => {
+                thumb.classList.remove('active');
+            });
+            element.classList.add('active');
+        }
+    </script>
+</body>
+</html>
